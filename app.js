@@ -1275,6 +1275,7 @@ function pgMore() {
   </section>
   <p class="muted small">Все данные хранятся только на этом устройстве${canSync() ? ' (и на вашем ПК, если включена синхронизация)' : ''}. Делайте резервную копию, чтобы не потерять их при очистке браузера или смене телефона.</p>
   <p class="muted small">Фотографии и данные о мышцах — открытая база free-exercise-db (общественное достояние); схема тела — react-native-body-highlighter (MIT).</p>
+  <p class="muted small">Иллюстрации упражнений в гравитроне: Exercise data by <a href="https://repdb.co" style="text-decoration:underline">RepDB (repdb.co)</a>.</p>
   <p class="muted small">GymLog · ${db.workouts.length} тренировок · ${db.exercises.filter(e => !e.archived).length} упражнений</p>`;
 }
 const notFound = () => `<header class="top"><a class="ic" href="#/workouts">‹</a><h1>Не найдено</h1></header><div class="empty">Запись удалена или не существует</div>`;
