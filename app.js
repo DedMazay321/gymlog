@@ -995,12 +995,19 @@ function exSexMap() {
 // 'f' — женский раздел, 'm' — мужской, 'a' — для всех (в том числе свои упражнения)
 const exSex = ex => { const m = /^e(\d+)$/.exec(ex.id); return (m && exSexMap()[+m[1]]) || 'a'; };
 const exSexLabel = ex => ({ f: 'чаще в женских программах', m: 'чаще в мужских программах' })[exSex(ex)] || '';
+// Подразделы не меняют сохранённую группу «Ноги» и идентификаторы упражнений.
+// Свои упражнения без точной разметки остаются в общем разделе «Ноги».
+function legFocus(ex) {
+  if (ex.muscle !== 'Ноги' || !/^e\d+$/.test(ex.id)) return '';
+  const primary = exMuscles(ex)[0];
+  return primary.includes('glutes') ? 'Ягодицы' : primary.includes('quadriceps') ? 'Квадрицепс' : '';
+}
 function exBox(f) {
   const q = f.q.toLowerCase();
   const me = mySex();
   if (f.s == null || (me && f.s && f.s !== me)) f.s = me || '';
   // при поиске по названию раздел не учитывается: ищем по всему справочнику
-  const all = db.exercises.filter(e => !e.archived && (!f.m || e.muscle === f.m) && (!q || e.name.toLowerCase().includes(q)));
+  const all = db.exercises.filter(e => !e.archived && (!f.m || e.muscle === f.m || (['Ягодицы', 'Квадрицепс'].includes(f.m) && legFocus(e) === f.m)) && (!q || e.name.toLowerCase().includes(q)));
   const list = all.filter(e => q || !f.s || exSex(e) === 'a' || exSex(e) === f.s)
     .sort((a, b) => MUSCLES.indexOf(a.muscle) - MUSCLES.indexOf(b.muscle) || a.name.localeCompare(b.name, 'ru'));
   let last = null;
@@ -1009,9 +1016,9 @@ function exBox(f) {
   <div class="muted small" style="margin:0 2px 10px">${q ? 'Поиск идёт по всему справочнику.' : f.s ? `Упражнения из ${f.s === 'f' ? 'женских' : 'мужских'} программ и общие для всех: ${list.length} из ${all.length}. Остальные — во вкладке «Все».`
     : `Весь справочник: ${all.length} упражнений.`}</div>
   <div class="chips"><button class="chip ${f.m ? '' : 'on'}" data-a="exMuscle" data-m="">Все мышцы</button>
-    ${MUSCLES.map(m => `<button class="chip ${f.m === m ? 'on' : ''}" data-a="exMuscle" data-m="${m}">${m}</button>`).join('')}</div>
+    ${MUSCLES.flatMap(m => (m === 'Ноги' ? ['Ноги', 'Ягодицы', 'Квадрицепс'] : [m])).map(m => `<button class="chip ${f.m === m ? 'on' : ''}" data-a="exMuscle" data-m="${m}">${m}</button>`).join('')}</div>
   ${list.map(e => (e.muscle !== last ? `<h2>${esc(last = e.muscle)}</h2>` : '') +
-    `<button class="li" data-a="exTap" data-id="${e.id}">${thumb(e.id)}<span class="grow">${esc(e.name)}</span><span class="muted small">${esc(e.equip)}</span></button>`).join('')
+    `<button class="li" data-a="exTap" data-id="${e.id}">${thumb(e.id)}<span class="grow">${esc(e.name)}${legFocus(e) ? `<span class="muted small"> · ${legFocus(e)}</span>` : ''}</span><span class="muted small">${esc(e.equip)}</span></button>`).join('')
     || `<div class="empty">Ничего не найдено</div>`}`;
 }
 function pgExercises() {
@@ -1078,7 +1085,7 @@ function pgExercise(id) {
   if (metric !== 'vol') metric = 'rm';
   return `<header class="top"><button class="ic" data-a="back">‹</button><h1>${esc(ex.name)}</h1>
     <button class="ic" data-a="exMenu" data-id="${ex.id}">⋮</button></header>
-  <div class="sub">${esc([ex.muscle, ex.equip, k.name, exSexLabel(ex)].filter(Boolean).join(' · '))}</div>
+  <div class="sub">${esc([ex.muscle, legFocus(ex), ex.equip, k.name, exSexLabel(ex)].filter(Boolean).join(' · '))}</div>
   ${demo(ex.id)}
   ${recordHistory(id)}
   ${muscleMap(ex) ? `<section class="card">${muscleMap(ex)}</section>` : ''}
@@ -2427,7 +2434,7 @@ const actions = {
   },
   exTap(d) { picker ? closeSheet(d.id) : go('#/exercise/' + d.id); },
   async exAdd() {
-    const r = await form('Новое упражнение', exFields({ muscle: ef.m }));
+    const r = await form('Новое упражнение', exFields({ muscle: ['Ягодицы', 'Квадрицепс'].includes(ef.m) ? 'Ноги' : ef.m }));
     if (!r || !r.name) return;
     const e = { id: uid(), custom: true, ...r };
     db.exercises.push(e); save(); go('#/exercise/' + e.id);
