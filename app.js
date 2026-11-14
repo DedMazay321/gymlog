@@ -23,6 +23,7 @@ function fmtDur(ms) {
 
 const KINDS = {
   wr: { a: 'кг', b: 'повт', name: 'Вес × повторы' },
+  assist: { a: 'помощь, кг', b: 'повт', name: 'Противовес × повторы' },
   time: { a: 'кг', b: 'сек', name: 'Время (сек)' },
   cardio: { a: 'км', b: 'мин', name: 'Кардио (км / мин)' },
 };
@@ -75,6 +76,7 @@ const activeW = () => db.workouts.find(w => !w.end);
 const kindOf = exId => KINDS[exById(exId).kind] || KINDS.wr;
 
 function setTxt(s, kind) {
+  if (kind === 'assist') return `${n(s.w || 0)} кг помощи × ${n(s.r)} повт.`;
   if (kind === 'cardio') return [s.w != null ? n(s.w) + ' км' : '', s.r != null ? n(s.r) + ' мин' : ''].filter(Boolean).join(' / ');
   if (kind === 'time') return (s.w ? n(s.w) + ' кг × ' : '') + n(s.r) + ' с';
   return s.w ? `${n(s.w)}×${n(s.r)}` : n(s.r);
@@ -222,6 +224,8 @@ const GROUP_MUSCLE = {
   'Трицепс': 'triceps', 'Пресс': 'abdominals', 'Предплечья': 'forearms',
 };
 function exMuscles(ex) {
+  if (ex.id === 'e299') return [['lats'], ['biceps', 'middle back']];
+  if (ex.id === 'e300') return [['triceps'], ['chest', 'shoulders']];
   const m = /^e(\d+)$/.exec(ex.id);
   if (m && EX_MUSCLES[+m[1]]) return EX_MUSCLES[+m[1]];
   return [GROUP_MUSCLE[ex.muscle] ? [GROUP_MUSCLE[ex.muscle]] : [], []];
@@ -602,6 +606,7 @@ function itemCard(w, it, i) {
     ${it.ss && !linked ? `<div class="ss-tag">Суперсет — упражнения подряд, отдых после последнего</div>` : ''}
     <div class="ex-head">${thumb(ex.id, true)}<a href="#/exercise/${ex.id}">${esc(ex.name)}</a><button class="ic sm" data-a="itMenu" ${d}>⋮</button></div>
     <div class="muted small">${prev.length ? `${prev.sameDay ? 'Этот день программы' : 'Прошлый раз'}, ${fmtDate(prev.from.start).replace(/^\S+ /, '')}: ` + prev.map(s => (s.t === 'w' ? 'Р ' : '') + setTxt(s, ex.kind)).join(' · ') : 'Раньше не выполнялось'}</div>
+    ${ex.kind === 'assist' ? `<div class="hint">Укажите вес помощи тренажёра: чем меньше противовес, тем тяжелее подход. Этот вес не считается поднятым тоннажем.</div>` : ''}
     ${sg ? `<div class="hint">${sg.text}</div>` : ''}
     ${fillBtns(w, it, i, d)}
     ${wu.length ? `<button class="hint wu" data-a="warmAdd" ${d}>🔥 Разминка: ${wu.map(x => `${n(x.w)}×${x.r}`).join(' · ')} <b>— добавить</b></button>` : ''}
@@ -1075,6 +1080,13 @@ function recordHistory(exId) {
 function pgExercise(id) {
   const ex = exById(id), k = KINDS[ex.kind] || KINDS.wr, wr = ex.kind === 'wr';
   const ser = sessions(id), last = ser[ser.length - 1], prev = ser[ser.length - 2], first = ser[0];
+  if (ex.kind === 'assist') return `<header class="top"><button class="ic" data-a="back">‹</button><h1>${esc(ex.name)}</h1><button class="ic" data-a="exMenu" data-id="${ex.id}">⋮</button></header>
+    <div class="sub">${esc(ex.muscle)} · тренажёр · противовес</div>
+    <div class="hint">Вписывайте вес помощи тренажёра. Чем он меньше, тем тяжелее движение. Вес помощи не входит в тоннаж и не считается дополнительным весом.</div>
+    ${demo(ex.id)}${muscleMap(ex) ? `<section class="card">${muscleMap(ex)}</section>` : ''}
+    ${techHtml(ex) ? `<h2>Техника</h2><section class="card">${techHtml(ex)}</section>` : ''}
+    <h2>История</h2>${ser.filter(p => p.w.end).reverse().map(p => `<a class="card link" href="#/workout/${p.w.id}"><b>${esc(fmtDate(p.t))}</b><div class="small">${p.sets.map(s => esc(setTxt(s, 'assist'))).join(' · ')}</div></a>`).join('') || '<div class="empty">Здесь появятся выполненные подходы</div>'}`;
+
   const all = ser.flatMap(p => p.sets);
   const best = all.reduce((a, s) => (s.w || 0) > (a.w || 0) || ((s.w || 0) === (a.w || 0) && (s.r || 0) > (a.r || 0)) ? s : a, {});
   const rm = Math.max(0, ...ser.map(p => p.rm));
@@ -1087,6 +1099,7 @@ function pgExercise(id) {
     <button class="ic" data-a="exMenu" data-id="${ex.id}">⋮</button></header>
   <div class="sub">${esc([ex.muscle, legFocus(ex), ex.equip, k.name, exSexLabel(ex)].filter(Boolean).join(' · '))}</div>
   ${demo(ex.id)}
+  ${ex.kind === 'assist' ? `<div class="hint">Вес в дневнике — помощь тренажёра, а не поднятый вес: меньший противовес означает большую нагрузку. Для прогресса сравнивайте помощь при одинаковом количестве повторов.</div>` : ''}
   ${recordHistory(id)}
   ${muscleMap(ex) ? `<section class="card">${muscleMap(ex)}</section>` : ''}
   ${techHtml(ex) ? `<h2>Техника</h2><section class="card">${techHtml(ex)}</section>` : ''}
@@ -2247,6 +2260,7 @@ const actions = {
       const [iw, ir] = el.closest('.set-row').querySelectorAll('input');
       if (s.w == null) s.w = num(iw.placeholder);
       if (s.r == null) s.r = num(ir.placeholder);
+      if (exById(it.exId).kind === 'assist' && s.w == null) { toast('Укажите вес помощи тренажёра'); iw.focus(); return; }
       if (s.r == null) { toast('Введите ' + kindOf(it.exId).b); ir.focus(); return; }
       s.done = true; s.at = Date.now();   // время отметки — по нему считается реальный отдых
       if (!w.end) { tonLiveCheck(w, it, s, tonBefore); specialLiveCheck(w, it, s); }
