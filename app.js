@@ -1229,6 +1229,7 @@ function pgMore() {
   </section>
   <h2>Настройки</h2>
   <section class="card">
+    <button class="li" data-a="profileSex"><span>Пол профиля</span><span class="muted">${mySex() === 'f' ? 'Женщина' : mySex() === 'm' ? 'Мужчина' : 'Не указан'} ›</span></button>
     <label class="switch"><span>Отдых между подходами</span><select data-in="setting" data-k="rest">
       ${[0, 30, 45, 60, 90, 120, 150, 180, 240, 300].map(v => opt(v, v ? fmtDur(v * 1000) : 'Выключен', s.rest)).join('')}</select></label>
     ${window.Android && Android.restExactAvailable && !Android.restExactAvailable() ? `<button class="hint block" data-a="restPermission">Для точного сигнала при выключенном экране разрешите будильники и напоминания в настройках Android ›</button>` : ''}
@@ -2026,6 +2027,14 @@ const actions = {
   back: () => history.length > 1 ? history.back() : go('#/exercises'),
   sheetRes: d => closeSheet(d.v),
   restAdd: d => { if (rest) { rest.end += d.v * 1000; rest.total = Math.max(1, rest.total + +d.v); rest.fired = false; saveRest(); drawRest(); } },
+  async profileSex() {
+    const v = await menu('Пол профиля', [['m', 'Мужчина'], ['f', 'Женщина']]);
+    if (!v || v === mySex()) return;
+    db.profile = { ...(db.profile || {}), sex: v };
+    ef.s = pf.s = null;
+    save(); syncReminders(); syncAuto(true); render();
+    toast(v === 'f' ? 'Выбран женский профиль' : 'Выбран мужской профиль');
+  },
   restStop: () => stopRest(),
   restPermission: () => { if (window.Android && Android.restExactSettings) Android.restExactSettings(); },
   calNav: d => { cal.setMonth(cal.getMonth() + +d.v); render(); },

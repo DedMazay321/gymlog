@@ -1,11 +1,11 @@
 {
- "version": 53,
- "name": "1.52",
- "notes": "Добавлены иллюстрации подтягиваний и отжиманий в гравитроне",
+ "version": 54,
+ "name": "1.53",
+ "notes": "Переключение пола профиля во вкладке Ещё",
  "files": {
   "advice.js": "4b9a3e53da55c75bc98db96066a0ce24ae33c32fbd11685e54fbd09d9887f397",
   "analysis.js": "8b0b4eface588025d56ecc66d3f86782644fe08d4f21fe95f6c289d763d84cfd",
-  "app.js": "fcfdbe8dc0b3cf6b958cacb3ed27f704cd8997ac67893b4134e0622f8c55b0e4",
+  "app.js": "b802c3a3b9581450f14c122893899baca652ea5a87ea5303f2725b1d6e371c1c",
   "body.js": "f36e17c0e3042e0d83ed19f3af9db9c38b938948168864ae30cd29f0e849ee91",
   "context.js": "5c6a9c6aec91125675622cdf82bfe3aaa68b4b01813c96d8c53d8226abb848af",
   "desktop.js": "57cad29158679f2aea365ebbc342e121d7b220052d8fbaf8d9cb3814e0327f8d",
