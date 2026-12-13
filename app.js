@@ -534,7 +534,7 @@ function pgWorkouts() {
   if (isNew()) return pgPick(true);
   const act = activeW(), list = sortedW().filter(w => w.end), pl = nextPlan(), now = new Date();
   const hello = now.getHours() < 5 ? 'Доброй ночи' : now.getHours() < 12 ? 'Доброе утро' : now.getHours() < 18 ? 'Добрый день' : 'Добрый вечер';
-  return `<header class="top"><div class="grow"><h1 data-a="egg">${hello}</h1>
+  return `<header class="top"><div class="grow"><h1><button type="button" data-a="egg">${hello}</button></h1>
     <div class="muted small">${now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase())}</div></div></header>
   ${typeof webCards === 'function' ? webCards() : ''}
   <div class="dash"><div class="dash-l">
@@ -1215,7 +1215,7 @@ function pgMeasures(sub) {
 /* ---------- экран: ещё ---------- */
 function pgMore() {
   const s = db.settings, opt = (v, l, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`;
-  return `<header class="top"><h1>Ещё</h1></header>
+  return `<header class="top"><h1><button type="button" data-a="egg" data-egg="more">Ещё</button></h1></header>
   <section class="card">
     <a class="li" href="#/health"><span>🥗 Питание, вода и сон</span><span class="muted">›</span></a>
     <a class="li" href="#/stretch"><span>🧘 Разминка и растяжка</span><span class="muted">›</span></a>
@@ -1259,7 +1259,7 @@ function pgMore() {
   })()}</section>`}
   <h2>Обновление</h2>
   <section class="card">
-    <div class="switch" data-a="egg"><span>Версия приложения</span><b>${esc(ver.name || "—")}</b></div>
+    <button type="button" class="switch" data-a="egg"><span>Версия приложения</span><b>${esc(ver.name || "—")}</b></button>
     ${NATIVE ? `<label class="field"><span>Адрес сервера обновлений</span>
       <input type="text" inputmode="url" data-in="setting" data-k="updUrl" value="${esc(updUrl())}" placeholder="https://…"></label>
     <label class="switch"><span>Проверять при запуске</span><input type="checkbox" data-in="setting" data-k="updAuto" ${s.updAuto !== false ? "checked" : ""}></label>` : ""}
@@ -2011,22 +2011,38 @@ const exFields = e => [
   { name: 'note', label: 'Свои заметки по технике (необязательно)', type: 'textarea', value: e.note || '' },
 ];
 
-let eggTaps = 0, eggTimer, remDemo = Math.floor(Math.random() * 30);
+// Считаем нажатия отдельно для каждого заголовка и строки с версией.
+const eggTaps = new WeakMap();
+let remDemo = Math.floor(Math.random() * 30);
 const actions = {
   sheetClose: () => closeSheet(),
-  // Пасхалка: пять быстрых нажатий на приветствие на главном экране или на строку с версией в «Ещё».
-  egg() {
-    clearTimeout(eggTimer);
-    eggTimer = setTimeout(() => eggTaps = 0, 1500);
-    if (++eggTaps < 5) return;
-    eggTaps = 0;
-    const el = document.createElement('div');
+  egg(d, trigger) {
+    const more = d.egg === 'more';
+    const last = eggTaps.get(trigger), now = performance.now();
+    const count = last && now - last.time < 1500 ? last.count + 1 : 1;
+    if (count < (more ? 7 : 5)) {
+      eggTaps.set(trigger, { count, time: now });
+      return;
+    }
+    eggTaps.delete(trigger);
+    const el = document.createElement('button');
     el.className = 'egg';
-    el.innerHTML = Array.from({ length: 26 }, () => `<i style="left:${Math.round(Math.random() * 94)}%;font-size:${18 + Math.round(Math.random() * 26)}px;animation-duration:${(3 + Math.random() * 3).toFixed(1)}s;animation-delay:${(Math.random() * 2.5).toFixed(1)}s">❤️</i>`).join('') + '<b>Всё для тебя ❤️</b>';
-    el.onclick = () => el.remove();
+    el.innerHTML = Array.from({ length: 26 }, (_, i) => `<i aria-hidden="true" style="left:${Math.round(Math.random() * 94)}%;font-size:${18 + Math.round(Math.random() * 26)}px;animation-duration:${(3 + Math.random() * 3).toFixed(1)}s;animation-delay:${(Math.random() * 2.5).toFixed(1)}s">${more && i % 2 ? '💋' : '❤️'}</i>`).join('')
+      + (more ? '<b>Скинь сиськи</b>' : '<b>Всё для тебя ❤️</b>');
+    const dismiss = () => {
+      clearTimeout(timer);
+      window.removeEventListener('hashchange', dismiss);
+      document.removeEventListener('visibilitychange', dismiss);
+      el.remove();
+    };
+    const timer = setTimeout(dismiss, 9000);
+    el.onclick = dismiss;
+    el.onkeydown = e => { if (e.key === 'Escape') dismiss(); };
+    window.addEventListener('hashchange', dismiss);
+    document.addEventListener('visibilitychange', dismiss);
     document.body.appendChild(el);
+    el.focus({ preventScroll: true });
     if (navigator.vibrate) navigator.vibrate([60, 80, 60]);
-    setTimeout(() => el.remove(), 9000);
   },
   back: () => history.length > 1 ? history.back() : go('#/exercises'),
   sheetRes: d => closeSheet(d.v),
