@@ -1,11 +1,11 @@
 {
- "version": 54,
- "name": "1.53",
- "notes": "Переключение пола профиля во вкладке Ещё",
+ "version": 55,
+ "name": "1.54",
+ "notes": "На iPhone меню и таймер остаются на месте при прокрутке. Исправлены ввод веса с клавиатурой, переход к следующему упражнению, отображение добавок и работа офлайн-кэша.",
  "files": {
   "advice.js": "4b9a3e53da55c75bc98db96066a0ce24ae33c32fbd11685e54fbd09d9887f397",
   "analysis.js": "8b0b4eface588025d56ecc66d3f86782644fe08d4f21fe95f6c289d763d84cfd",
-  "app.js": "b802c3a3b9581450f14c122893899baca652ea5a87ea5303f2725b1d6e371c1c",
+  "app.js": "93b1d89624302334e3585fb7f0d27c3f6e744a97949bc7391a53bc57f3f8fdd4",
   "body.js": "f36e17c0e3042e0d83ed19f3af9db9c38b938948168864ae30cd29f0e849ee91",
   "context.js": "5c6a9c6aec91125675622cdf82bfe3aaa68b4b01813c96d8c53d8226abb848af",
   "desktop.js": "57cad29158679f2aea365ebbc342e121d7b220052d8fbaf8d9cb3814e0327f8d",
@@ -687,12 +687,12 @@
   "progshare.js": "5a88c0d725ed500acd8343166299b2e6f32d7fbde8202a0de5be3299da09c9d3",
   "special.js": "39e33f74eb30f6888dcb65961860b6a45fe962ce67e034824a928c38dd970504",
   "stretch.js": "ef1fa9057c00f5dcc3c0dcd116e20c0435c796ce7357a5bf5b84450a03169e36",
-  "styles.css": "e0f948257af9a2bb669205a403c5121fe35ba7f67eade9c8dba72b99b0eabbf1",
-  "sw.js": "215da093a3a04766a746d72b57472e1be071f23956dee2f73090e0bc51ea4c24",
+  "styles.css": "fafa7318d6e76736f2eb14f325b3876f6a4170aedb3bab6ceb49f41fb0aecd28",
+  "sw.js": "11af88e5a674483bb6e4d98ee749d8654e6175b0b338336f36375b3720625cc3",
   "sync.js": "07c5a5e83eac296db8e4680815128fe33d64c6fe54351a3cee731b4f820f49ff",
   "tech.js": "f5f6b58e24aae269a76ce6d8f32f5b09c320ae604014e3c11f3fd1b43a56233e",
   "tonnage.js": "c1d506dccfc8101660b5d5ae65d5ef9b586b17580cf1e92b30168e03e90e0cbd",
-  "web.js": "51a2494a6332b2d786e15619fb20513a9431e0832bb3f726092f3bed5985429e",
+  "web.js": "ae57ee1d5d17b6ab6a2a6b5e02a912f08d1b5e6ce7fdfbe91345e6e4915bb40c",
   "women.js": "5e07a797a6e5b46ecd4a8d026c198413a0f3d6af7cd718cd1ab59a1bb10ffae8"
  }
 }

@@ -602,7 +602,7 @@ function itemCard(w, it, i) {
   // оценку «как дался подход» спрашиваем только у последнего выполненного, чтобы карточка не разрасталась
   const lastDone = it.sets.reduce((a, s, j) => s.done ? j : a, -1);
   let num = 0, nextW = null;
-  return `<section class="card ${it.ss ? 'ss-top' : ''} ${linked ? 'ss-bottom' : ''}">
+  return `<section data-workout-item="${i}" class="card ${it.ss ? 'ss-top' : ''} ${linked ? 'ss-bottom' : ''}">
     ${it.ss && !linked ? `<div class="ss-tag">Суперсет — упражнения подряд, отдых после последнего</div>` : ''}
     <div class="ex-head">${thumb(ex.id, true)}<a href="#/exercise/${ex.id}">${esc(ex.name)}</a><button class="ic sm" data-a="itMenu" ${d}>⋮</button></div>
     <div class="muted small">${prev.length ? `${prev.sameDay ? 'Этот день программы' : 'Прошлый раз'}, ${fmtDate(prev.from.start).replace(/^\S+ /, '')}: ` + prev.map(s => (s.t === 'w' ? 'Р ' : '') + setTxt(s, ex.kind)).join(' · ') : 'Раньше не выполнялось'}</div>
@@ -1950,7 +1950,11 @@ function render() {
   syncWake();
 }
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
-window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
+function scrollPageTop() {
+  $('#app').scrollTop = 0;
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => { closeSheet(); render(); scrollPageTop(); });
 
 /* ---------- действия ---------- */
 // link — из какой программы и какого её дня тренировка (pid, di): по ним считается «следующая по программе»
@@ -2210,7 +2214,7 @@ const actions = {
     save();
   },
   tipHide(d) { db.settings.tips = { ...(db.settings.tips || {}), [d.k]: true }; save(); render(); },
-  onbSkip() { db.settings.onboarded = true; save(); render(); },
+  onbSkip() { db.settings.onboarded = true; save(); render(); scrollPageTop(); },
   setFeel(d) {
     const s = W(d.w).items[d.x].sets[d.s];
     if (s.f === +d.v) delete s.f; else s.f = +d.v;
@@ -2231,7 +2235,10 @@ const actions = {
     save(); render();
     toast(d.v === 'end' ? `«${name}» — в конце, сделаете, когда освободится` : `«${name}» — следующее`);
     // прокручиваем к упражнению, которое стало следующим
-    if (d.v === 'next') setTimeout(() => { const c = document.querySelectorAll('#app section.card')[j]; if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+    if (d.v === 'next') {
+      const card = $(`#app [data-workout-item="${j}"]`);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   },
   wOrder(d) { sheet(orderHtml(W(d.w))).then(() => render()); },
   ordMove(d) {
@@ -2307,15 +2314,15 @@ const actions = {
     ob[d.k] = d.k === 'days' || d.k === 'time' ? +d.v : d.v;
     if (d.k === 'sex') ob.focus = 'all';
     if (!d.stay) ob.step++;          // вопросы с одним ответом листаются сами
-    render(); if (!d.stay) window.scrollTo(0, 0);
+    render(); if (!d.stay) scrollPageTop();
   },
   obStep(d, el) {
     const lim = { age: [12, 90], height: [120, 220], weight: [35, 200] }[d.k];
     ob[d.k] = Math.max(lim[0], Math.min(lim[1], Math.round(((+ob[d.k] || lim[0]) + +d.v) * 10) / 10));
     el.parentNode.querySelector('input').value = ob[d.k];
   },
-  obNext() { ob.step = Math.min(OB_STEPS.length - 1, ob.step + 1); render(); window.scrollTo(0, 0); },
-  obBack() { ob.step = Math.max(0, ob.step - 1); render(); window.scrollTo(0, 0); },
+  obNext() { ob.step = Math.min(OB_STEPS.length - 1, ob.step + 1); render(); scrollPageTop(); },
+  obBack() { ob.step = Math.max(0, ob.step - 1); render(); scrollPageTop(); },
   obProgram: v => v === 'gen' ? buildProgram({ sex: ob.sex, goal: ob.goal, days: ob.days, level: ob.level === 'new' ? 'new' : 'pro', place: ob.place }) : catalogProgram(CATALOG[+v]),
   obPreview(d) {
     const p = actions.obProgram(d.v);
@@ -2335,7 +2342,7 @@ const actions = {
     if (!db.measures.some(m => m.type === 'weight')) db.measures.push({ id: uid(), type: 'weight', value: ob.weight, date: Date.now() });
     db.settings.onboarded = true;
     ob = null;
-    save(); syncReminders(); closeSheet(); go('#/workouts'); window.scrollTo(0, 0);
+    save(); syncReminders(); closeSheet(); go('#/workouts'); scrollPageTop();
     toast('Программа и расписание готовы. Изменить их можно в «Программах»');
   },
   async pAdd() {
@@ -2653,7 +2660,8 @@ const actions = {
     try {
       const v = await (await fetch("version.json?" + Date.now(), { cache: "no-store" })).json();
       if (!(v.version > ver.version)) return toast("Установлена последняя версия");
-      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+      // При перезагрузке sw.js сверит файлы с сервером. Сохраняем резервную
+      // копию на случай обрыва связи и не трогаем другие сайты GitHub Pages.
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
       if (reg) await reg.update();
       location.reload();

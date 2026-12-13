@@ -4,24 +4,49 @@ const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platfo
 const IS_STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 const IS_WEB = !window.Android && !IS_PC;
 
-// На iOS видимая область меняется при появлении/скрытии панелей Safari и клавиатуры.
-// Учитываем её нижнюю границу для закреплённых снизу элементов, не затрагивая ПК и Android.
-if (IS_IOS && IS_WEB && window.visualViewport) {
+// Вкладки и таймер находятся вне прокрутки #app. При обычном скролле высоту
+// задаёт CSS: Safari сообщает промежуточные размеры панелей в разные кадры.
+if (IS_IOS && IS_WEB) {
+  const root = document.documentElement;
+  root.classList.add('ios');
   const viewport = window.visualViewport;
-  let queued = false;
-  const updateViewportBottom = () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-      document.documentElement.style.setProperty('--ios-viewport-bottom', `${Math.round(inset)}px`);
+  if (viewport) {
+    // Экранная клавиатура уменьшает visualViewport, но не всегда 100dvh.
+    // Отсекаем небольшие изменения панелей Safari и масштабирование страницы.
+    const fitKeyboard = () => {
+      const field = document.activeElement;
+      const editing = field && field.matches('input, textarea, [contenteditable="true"]');
+      const open = editing && viewport.scale === 1 && root.clientHeight - viewport.height > 100;
+      if (open) {
+        root.style.setProperty('--editing-height', viewport.height + 'px');
+        root.style.setProperty('--editing-top', Math.max(0, viewport.offsetTop) + 'px');
+        root.classList.toggle('short-keyboard-view', viewport.height < 270);
+        requestAnimationFrame(() => {
+          if (field !== document.activeElement || !root.style.getPropertyValue('--editing-height')) return;
+          const panel = field.closest('.sheet, #app');
+          if (!panel) return;
+          const box = panel.getBoundingClientRect(), rect = field.getBoundingClientRect();
+          const header = panel.querySelector('.top');
+          if (rect.bottom > box.bottom || rect.top < box.top + (header ? header.offsetHeight : 0)) {
+            field.scrollIntoView({ block: 'center' });
+          }
+        });
+      } else if (root.style.getPropertyValue('--editing-height')) {
+        root.style.removeProperty('--editing-height');
+        root.style.removeProperty('--editing-top');
+        root.classList.remove('short-keyboard-view');
+      }
+    };
+    viewport.addEventListener('resize', fitKeyboard);
+    viewport.addEventListener('scroll', () => {
+      if (root.style.getPropertyValue('--editing-height')) {
+        root.style.setProperty('--editing-top', Math.max(0, viewport.offsetTop) + 'px');
+      }
     });
-  };
-  viewport.addEventListener('resize', updateViewportBottom);
-  viewport.addEventListener('scroll', updateViewportBottom);
-  window.addEventListener('resize', updateViewportBottom);
-  updateViewportBottom();
+    document.addEventListener('focusin', fitKeyboard);
+    document.addEventListener('focusout', () => requestAnimationFrame(fitKeyboard));
+    window.addEventListener('pageshow', fitKeyboard);
+  }
 }
 
 function webCards() {

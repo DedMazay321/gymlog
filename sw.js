@@ -8,14 +8,16 @@ const manifest = () => fetch('version.json', { cache: 'no-store' }).then(r => r.
 
 self.addEventListener('install', e => {
   e.waitUntil(manifest()
-    .then(v => caches.open(CACHE).then(c => c.addAll(['./', 'version.json', ...Object.keys(v.files).filter(p => !isImg(p))])))
+    .then(v => {
+      const paths = ['./', 'version.json', ...Object.keys(v.files).filter(p => !isImg(p))];
+      return caches.open(CACHE).then(c => c.addAll(paths.map(p => new Request(p, { cache: 'no-cache' }))));
+    })
     .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  // На GitHub Pages кэши общие для всех проектов владельца.
+  e.waitUntil(self.clients.claim());
 });
 
 // Фоновая докачка фото: по 4 файла одновременно, уже скачанные пропускаются.
@@ -43,15 +45,16 @@ self.addEventListener('message', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    // файлы приложения всегда сверяем с сервером (быстрый запрос «не изменился ли»), иначе браузер мог
-    // подставить из своего кэша старые стили к новым скриптам; фото упражнений не меняются — им хватает обычного кэша
-    fetch(e.request, e.request.url.includes('/img/') ? {} : { cache: 'no-cache' }).then(res => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
-      }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+  const url = new URL(e.request.url);
+  if (!url.href.startsWith(self.registration.scope)) return;
+  // Параметр проверки обновлений меняется при каждом нажатии, файл один.
+  const key = url.pathname.endsWith('/version.json') ? 'version.json' : e.request;
+  // Файлы приложения сверяем с сервером, фото достаточно обычного кэша.
+  const network = fetch(e.request, url.pathname.includes('/img/') ? {} : { cache: 'no-cache' });
+  e.waitUntil(network.then(res => {
+    if (!res.ok) return;
+    const copy = res.clone();
+    return caches.open(CACHE).then(c => c.put(key, copy));
+  }).catch(() => {}));
+  e.respondWith(network.catch(() => caches.open(CACHE).then(c => c.match(key, { ignoreSearch: true }))));
 });
